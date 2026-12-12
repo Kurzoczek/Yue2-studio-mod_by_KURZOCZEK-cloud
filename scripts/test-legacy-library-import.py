@@ -54,6 +54,7 @@ def exercise(executable, root):
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     opener = build_opener(ProxyHandler({}))
+    opener.addheaders = [("X-Studio-Key", "fixture-studio-key")]
 
     def request(path, payload=None, method=None):
         body = json.dumps(payload).encode("utf8") if payload is not None else None
@@ -68,7 +69,9 @@ def exercise(executable, root):
         return response["result"]["structuredContent"]
 
     env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(data), YUE_STUDIO_PORT=str(port),
-               TIMONCOOL_SHARED_DIR=str(root / "shared"), DO_NOT_TRACK="1")
+               TIMONCOOL_SHARED_DIR=str(root / "shared"), DO_NOT_TRACK="1",
+               YUE_LOCAL_API_KEY="fixture-studio-key")
+    env.pop("YUE_LOCAL_API_OPEN", None)
     for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
         location = root / name.lower()
         location.mkdir()

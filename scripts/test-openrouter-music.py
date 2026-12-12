@@ -110,10 +110,13 @@ with tempfile.TemporaryDirectory(prefix="yue-openrouter-") as profile, local_pro
         (root / folder).mkdir()
     env=dict(os.environ,YUE_STUDIO_DATA_ROOT=profile,YUE_STUDIO_PORT=str(port),YUE_ENGINE_PORT=str(unused_port()),
              YUE2_QA_OPENROUTER_PORT=str(upstream.server_port),OPENROUTER_API_KEY="must-not-send-to-fixture",
+             YUE_LOCAL_API_KEY="fixture-studio-key",
              HOME=str(root/"home"),USERPROFILE=str(root/"home"),APPDATA=str(root/"appdata"),
              LOCALAPPDATA=str(root/"localappdata"))
+    env.pop("YUE_LOCAL_API_OPEN", None)
     env.pop("YUE_ENGINE_BASE_URL",None)
     client=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    client.addheaders = [("X-Studio-Key", "fixture-studio-key")]
     def request(path,payload=None, *, headers=False):
         url=f"http://127.0.0.1:{port}"+path
         req=urllib.request.Request(url,data=json.dumps(payload).encode() if payload is not None else None,

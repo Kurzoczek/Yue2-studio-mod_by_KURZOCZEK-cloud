@@ -115,8 +115,11 @@ def run(work, binary, archive, certificate, tls_key):
             port = s.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
         http = build_opener(ProxyHandler({}))
+        http.addheaders = [("X-Studio-Key", "fixture-studio-key")]
         data = work / "studio"
-        env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(data), YUE_STUDIO_PORT=str(port), HOME=str(work))
+        env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(data), YUE_STUDIO_PORT=str(port), HOME=str(work),
+                   YUE_LOCAL_API_KEY="fixture-studio-key")
+        env.pop("YUE_LOCAL_API_OPEN", None)
         proc = subprocess.Popen([exe], cwd=install, env=env)
         try:
             wait_for_health(proc, http, url)
@@ -274,7 +277,9 @@ def run_rvc(work, binary, certificate, tls_key, install_voice=False):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
-        env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(studio), YUE_STUDIO_PORT=str(port), HOME=str(work))
+        env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(studio), YUE_STUDIO_PORT=str(port), HOME=str(work),
+                   YUE_LOCAL_API_KEY="fixture-studio-key")
+        env.pop("YUE_LOCAL_API_OPEN", None)
         proc = subprocess.Popen([exe], cwd=install, env=env)
         try:
             wait_for_health(proc, http, base)
@@ -302,6 +307,7 @@ def run_rvc(work, binary, certificate, tls_key, install_voice=False):
             return json.load(response)
 
     http = build_opener(ProxyHandler({}))
+    http.addheaders = [("X-Studio-Key", "fixture-studio-key")]
     studio = work / "studio"
     with ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=origin)) as server:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

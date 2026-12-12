@@ -82,12 +82,12 @@ jobs:
         run: cargo test -p music-server --locked
 
       - name: Install ONNX through two signed mirror revisions
-        if: needs.changes.outputs.channel_changed == 'true'
+        if: needs.changes.outputs.channel_changed == 'true' || github.event_name == 'workflow_dispatch'
         run: bash distribution/components/check_installed_channel.sh target/debug/music-server
 
   service-macos-rvc:
     needs: changes
-    if: needs.changes.outputs.macos_rvc_changed == 'true'
+    if: needs.changes.outputs.macos_rvc_changed == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 25
     env:
@@ -118,6 +118,8 @@ jobs:
           set -euo pipefail
           profile="$RUNNER_TEMP/rvc-macos-clean"
           cargo build --locked -p music-server
+          export YUE_LOCAL_API_KEY="fixture-studio-key"
+          unset YUE_LOCAL_API_OPEN
           YUE_STUDIO_DATA_ROOT="$profile" YUE_STUDIO_PORT=18791 \
             target/debug/music-server > "$RUNNER_TEMP/rvc-macos-studio.log" 2>&1 &
           studio=$!
@@ -129,7 +131,7 @@ jobs:
           mcp_call() {
             jq -nc --arg name "$1" '{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:$name,arguments:{}}}' |
               curl --fail --silent --show-error --max-time 20 \
-                -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:18791/mcp |
+                -H 'Content-Type: application/json' -H "X-Studio-Key: $YUE_LOCAL_API_KEY" --data-binary @- http://127.0.0.1:18791/mcp |
               jq -e '.result | select(.isError != true) | .structuredContent'
           }
           mcp_call rvc_native_runtime_status |
@@ -137,7 +139,7 @@ jobs:
           mcp_call rvc_backend_status |
             jq -e '.backends["vocal-fast-rs"] | .runtime == "cpu-graph" and .ready == false and .can_start == false'
           jq -nc '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"rvc_native_runtime_status",arguments:{metal:true}}}' |
-            curl --fail --silent --show-error --max-time 20 -H 'Content-Type: application/json' \
+            curl --fail --silent --show-error --max-time 20 -H 'Content-Type: application/json' -H "X-Studio-Key: $YUE_LOCAL_API_KEY" \
               --data-binary @- http://127.0.0.1:18791/mcp |
             jq -e '.result.structuredContent | .supported == true and .backend == "metal-projections" and .installed == false'
           test ! -e "$profile/rvc/native/cache-v1"
