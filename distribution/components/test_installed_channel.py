@@ -406,6 +406,7 @@ def run_rvc(work, binary, certificate, tls_key, install_voice=False):
             }}, "mirrors.json")
             request_paths.clear()
             second = tool("music_engine_package_install", args)
+            assert request_paths.count("/music.dll") == 1, request_paths
             assert request_paths.index("/music.dll") < request_paths.index("/damaged.dll") < request_paths.index("/relocated.dll")
             print("PASS unchanged signed engine manifest recovered from 404 and wrong bytes using a new mirror-only publication")
             assert second["downloaded_bytes"] == len(new_library) and second["reused_bytes"] == len(binary_bytes), second

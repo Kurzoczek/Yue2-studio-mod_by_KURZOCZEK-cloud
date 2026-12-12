@@ -162,7 +162,11 @@ async fn download(
         // A dropped line (a slow USB disk keeps it idle while the system writes out, and the server gives up) goes on
         // from the byte it came to, a few times, before another mirror starts the file over.
         let mut again = 0u32;
-        while again < RESUMES && result.as_ref().is_err_and(|error| error.downcast_ref::<reqwest::Error>().is_some()) {
+        while again < RESUMES && result.as_ref().is_err_and(|error| {
+            error.downcast_ref::<reqwest::Error>().is_some_and(|error| {
+                !matches!(error.status(), Some(reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE))
+            })
+        }) {
             again += 1;
             tokio::time::sleep(std::time::Duration::from_secs(2u64 << again.min(5))).await;
             result = download_from(file, &source, &staged, client, transfer, initial_bytes).await;
