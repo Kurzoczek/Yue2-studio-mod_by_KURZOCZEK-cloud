@@ -24,6 +24,10 @@ jobs:
         with:
           ref: refs/tags/v${{ inputs.version }}
           fetch-depth: 0
+      - name: Privacy audit (source)
+        env:
+          SWARM_FORBIDDEN_IDENTIFIERS: ${{ secrets.SWARM_FORBIDDEN_IDENTIFIERS }}
+        run: python -B scripts/check-private-identifiers.py --source .
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 22
@@ -62,6 +66,15 @@ jobs:
           TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
           YUE_RELEASE_REPOSITORY: ${{ github.repository }}
         run: .\scripts\build-release.ps1 -Version "${{ inputs.version }}" -RuntimeBackend vulkan
+      - name: Privacy audit (release artifacts)
+        shell: pwsh
+        env:
+          SWARM_FORBIDDEN_IDENTIFIERS: ${{ secrets.SWARM_FORBIDDEN_IDENTIFIERS }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -B scripts/check-private-identifiers.py --installer-format nsis --artifacts "release/$env:VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload signed release assets
         shell: pwsh
         env:
