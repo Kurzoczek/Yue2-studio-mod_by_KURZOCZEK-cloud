@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
 import socket
 import sqlite3
 import subprocess
@@ -54,10 +55,12 @@ def exercise(executable, root):
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     opener = build_opener(ProxyHandler({}))
+    local_key = secrets.token_urlsafe(32)
 
     def request(path, payload=None, method=None):
         body = json.dumps(payload).encode("utf8") if payload is not None else None
-        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                   "X-Studio-Key": local_key}
         with opener.open(Request(f"http://127.0.0.1:{port}{path}", data=body, headers=headers, method=method), timeout=20) as reply:
             return json.load(reply)
 
@@ -67,13 +70,14 @@ def exercise(executable, root):
         assert not response["result"].get("isError"), response
         return response["result"]["structuredContent"]
 
-    env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(data), YUE_STUDIO_PORT=str(port),
+    env = dict(os.environ, YUE_STUDIO_DATA_ROOT=str(data), YUE_STUDIO_PORT=str(port), YUE_LOCAL_API_KEY=local_key,
                TIMONCOOL_SHARED_DIR=str(root / "shared"), DO_NOT_TRACK="1")
     for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
         location = root / name.lower()
         location.mkdir()
         env[name] = str(location)
     env.pop("YUE_ENGINE_BASE_URL", None)
+    env.pop("YUE_LOCAL_API_OPEN", None)
     with (root / "service.log").open("wb") as log:
         process = subprocess.Popen([str(executable)], cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -98,7 +102,8 @@ def exercise(executable, root):
             songs = request("/v1/library/songs")
             healthy, = songs
             assert healthy["title"] == "Healthy" and healthy["lyrics"] == "words to keep", healthy
-            with opener.open(f"http://127.0.0.1:{port}/v1/library/media/{healthy['id']}", timeout=10) as audio:
+            with opener.open(Request(f"http://127.0.0.1:{port}/v1/library/media/{healthy['id']}",
+                                     headers={"X-Studio-Key": local_key}), timeout=10) as audio:
                 assert audio.read() == (source / "media" / "healthy.wav").read_bytes()
             assert "lrc" not in healthy["metadata"] and "cover_filename" not in healthy["metadata"], healthy
             assert not list((data / "media").glob("*-drums.wav"))
@@ -132,7 +137,8 @@ def exercise(executable, root):
             assert more["errors"][0]["file"] == "missing.wav", more
             filled = request(f"/v1/library/songs/{text_only['id']}")
             assert filled["title"] == "Edited locally" and filled["audio_path"], filled
-            with opener.open(f"http://127.0.0.1:{port}/v1/library/media/{text_only['id']}", timeout=10) as audio:
+            with opener.open(Request(f"http://127.0.0.1:{port}/v1/library/media/{text_only['id']}",
+                                     headers={"X-Studio-Key": local_key}), timeout=10) as audio:
                 assert audio.read() == (metadata_source / "media" / "healthy.wav").read_bytes()
             print(json.dumps({"initial": initial, "after_repair": retry, "repeat": duplicate,
                               "audio_backfill": more, "same_song_id_with_local_edit": True,

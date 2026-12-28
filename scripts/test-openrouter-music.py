@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 from http.client import IncompleteRead
 
-import base64, hashlib, http.server, io, json, math, os, pathlib, socket, struct, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, wave
+import base64, hashlib, http.server, io, json, math, os, pathlib, secrets, socket, struct, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, wave
 
 exe = pathlib.Path(sys.argv[1]).resolve()
 webview = "--webview" in sys.argv
@@ -108,16 +108,19 @@ with tempfile.TemporaryDirectory(prefix="yue-openrouter-") as profile, local_pro
     # Only this child process gets the disposable Studio profile and credentials.
     for folder in ("home", "appdata", "localappdata"):
         (root / folder).mkdir()
+    local_key = secrets.token_urlsafe(32)
     env=dict(os.environ,YUE_STUDIO_DATA_ROOT=profile,YUE_STUDIO_PORT=str(port),YUE_ENGINE_PORT=str(unused_port()),
+             YUE_LOCAL_API_KEY=local_key,
              YUE2_QA_OPENROUTER_PORT=str(upstream.server_port),OPENROUTER_API_KEY="must-not-send-to-fixture",
              HOME=str(root/"home"),USERPROFILE=str(root/"home"),APPDATA=str(root/"appdata"),
              LOCALAPPDATA=str(root/"localappdata"))
     env.pop("YUE_ENGINE_BASE_URL",None)
+    env.pop("YUE_LOCAL_API_OPEN",None)
     client=urllib.request.build_opener(urllib.request.ProxyHandler({}))
     def request(path,payload=None, *, headers=False):
         url=f"http://127.0.0.1:{port}"+path
         req=urllib.request.Request(url,data=json.dumps(payload).encode() if payload is not None else None,
-                                   headers={"Content-Type":"application/json"})
+                                   headers={"Content-Type":"application/json","X-Studio-Key":local_key})
         try:
             with client.open(req,timeout=8) as r:
                 try:
@@ -128,7 +131,7 @@ with tempfile.TemporaryDirectory(prefix="yue-openrouter-") as profile, local_pro
         except urllib.error.HTTPError as e:
             body = e.read()
             return (e.code, body, dict(e.headers)) if headers else (e.code, body)
-    mcp_headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"}
+    mcp_headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream","X-Studio-Key":local_key}
     def rpc(method,params,rid=None):
         body={"jsonrpc":"2.0","method":method,"params":params}
         if rid is not None:
