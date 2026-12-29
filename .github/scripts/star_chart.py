@@ -65,7 +65,7 @@ def render(dates: list[datetime], theme: str) -> str:
         labels.append(f'<text x="{px(t):.1f}" y="{h-pb+24}" fill="{fg}" font-size="13" text-anchor="middle">{t.strftime("%b %d, %Y")}</text>')
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" font-family="Segoe UI, sans-serif">
 <rect width="{w}" height="{h}" fill="{bg}" rx="8"/>
-<text x="{pl}" y="30" fill="{fg}" font-size="17" font-weight="700">★ Star History — {REPO}</text>
+<text x="{pl}" y="30" fill="{fg}" font-size="17" font-weight="700">★ Star History — YuE2 Studio</text>
 <text x="{w-pr}" y="30" fill="{fg}" font-size="14" text-anchor="end">{n} stars · updated {now.strftime("%Y-%m-%d")}</text>
 {"".join(rows)}
 <path d="{path}" fill="none" stroke="{line}" stroke-width="2.5" stroke-linejoin="round"/>
